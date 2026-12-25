@@ -30,25 +30,32 @@ pipeline {
                 )]) {
                     sh '''
                         set +x
-                        echo "$DOCKER_PASS" | docker login \
-                          -u "$DOCKER_USER" --password-stdin
-
+                        echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
                         docker push ${DOCKER_IMAGE}:${BUILD_NUMBER}
                         docker push ${DOCKER_IMAGE}:latest
-
                         docker logout
                     '''
                 }
+            }
+        }
+
+        stage('Deploy to Kubernetes') {
+            steps {
+                sh '''
+                    kubectl set image deployment/trend-app trend-app=${DOCKER_IMAGE}:${BUILD_NUMBER}
+                    kubectl rollout status deployment/trend-app --timeout=120s
+                    kubectl get pods -l app=trend-app
+                '''
             }
         }
     }
 
     post {
         success {
-            echo 'Trend Docker image successfully built and pushed!'
+            echo 'Trend application successfully deployed!'
         }
         failure {
-            echo 'Trend pipeline failed. Check the console output.'
+            echo 'Pipeline failed. Check the console output.'
         }
     }
 }

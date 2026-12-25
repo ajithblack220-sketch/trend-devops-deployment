@@ -1,91 +1,146 @@
-DevOps Practice Project – Dist Directory
+# Trendify – DevOps CI/CD Deployment Project
 
-This repository contains the production-ready build files (dist folder) for DevOps practice and deployment exercises.
+## Project Overview
 
-It is intentionally structured to help learners focus on CI/CD pipelines, hosting, containerization, and infrastructure setup rather than application development.
+This project demonstrates containerization and automated deployment of the Trendify web application using Docker, Docker Hub, Jenkins, and Kubernetes.
 
-📁 What This Repository Contains
+The repository contains pre-built static application files in the `dist/` directory. Nginx is used to serve the application inside a Docker container.
 
-dist/ – Compiled and production-ready static files
+## Technology Stack
 
-HTML
+- Docker
+- Docker Hub
+- Jenkins
+- Git and GitHub
+- Kubernetes
+- Minikube
+- Nginx
+- Terraform (AWS infrastructure configuration)
 
-CSS
+## Project Architecture
 
-JavaScript
+1. Application files are maintained in GitHub.
+2. Jenkins checks out the repository.
+3. Jenkins builds a Docker image.
+4. Jenkins pushes the image to Docker Hub.
+5. Jenkins updates the Kubernetes deployment.
+6. Kubernetes performs a rolling update using two application replicas.
 
-Assets (images, fonts, etc.)
+## Docker Configuration
 
-These files are ready to deploy to:
+The application is containerized using Nginx.
 
-Web servers (Nginx / Apache)
+**Docker image:**
 
-Cloud platforms (AWS S3, Azure Blob, GCP Storage)
+`ajithcloud/trend-app`
 
-Containerized environments (Docker + Nginx)
+**Docker Hub repository:**
 
-Kubernetes clusters
+https://hub.docker.com/r/ajithcloud/trend-app
 
-CI/CD pipeline demonstrations
+Build the image:
 
-🎯 Purpose of This Repository
+```bash
+docker build -t ajithcloud/trend-app:latest .
+```
 
-This repository is designed for:
+Run the container:
 
-DevOps beginners
+```bash
+docker run -d --name trend-container -p 3000:80 ajithcloud/trend-app:latest
+```
 
-CI/CD practice
+Access the application:
 
-Deployment pipeline testing
+`http://localhost:3000`
 
-Docker & Kubernetes deployment exercises
+## Jenkins CI/CD Pipeline
 
-Web server configuration practice
+Jenkins job: `Trend-Deployment-Pipeline`
 
-Reverse proxy and load balancer setup
+The Jenkins pipeline performs these stages:
 
-The goal is to simulate real-world deployment scenarios using already built application files.
+1. Checkout – retrieves the source repository from GitHub.
+2. Build Docker Image – builds and tags the application image.
+3. Push to Docker Hub – authenticates and pushes the image.
+4. Deploy to Kubernetes – updates the Kubernetes deployment and checks rollout status.
 
-❓ Why is there NO package.json?
+Docker Hub credentials are configured in Jenkins using the credential ID `dockerhub-creds`.
 
-You may notice that this repository does not include:
+## Kubernetes Deployment
 
-package.json
+The application is deployed locally using Minikube.
 
-node_modules
+**Deployment configuration:**
+- Deployment name: `trend-app`
+- Replicas: 2
+- Container port: 80
+- Service type: NodePort
+- NodePort: 30082
 
-Source code (src/)
+Kubernetes manifest files:
 
-Build tools configuration
+- `kubernetes/deployment.yaml`
+- `kubernetes/service.yaml`
 
-✅ Reason:
+Apply the manifests:
 
-This repository only contains the final production build output (dist), not the development source code.
+```bash
+kubectl apply -f kubernetes/deployment.yaml
+kubectl apply -f kubernetes/service.yaml
+```
 
-In a typical project:
+Check deployment:
 
-Developers write source code.
+```bash
+kubectl get deployments
+kubectl get pods -l app=trend-app
+kubectl get services trend-app-service
+```
 
-The project is built using tools like:
+Open the application:
 
-Node.js
+```bash
+minikube service trend-app-service
+```
 
-Webpack
+## Verification Results
 
-Vite
+The following results were verified:
 
-React (or other frameworks)
+- Docker image successfully built.
+- Docker image successfully pushed to Docker Hub.
+- Jenkins pipeline completed successfully.
+- Kubernetes deployment successfully rolled out.
+- Two application pods reached Running status.
+- Kubernetes deployment showed 2/2 available replicas.
+- NodePort service was configured on port 30082.
 
-A dist/ folder is generated.
+## Important Infrastructure Note
 
-Only the production build is deployed to servers.
+The Kubernetes deployment demonstrated in this project uses local Minikube.
 
-This repository represents step 4 only.
+AWS EKS infrastructure was attempted using Terraform but was cleaned up after the managed node group failed to become healthy. Therefore, this repository does not currently represent a successful AWS EKS deployment or an AWS LoadBalancer deployment.
 
-Since this is already the compiled output:
+## Repository Structure
 
-No dependencies are required
+```text
+Trend/
+├── Dockerfile
+├── .dockerignore
+├── Jenkinsfile
+├── README.md
+├── dist/
+├── kubernetes/
+│   ├── deployment.yaml
+│   └── service.yaml
+└── terraform/
+```
 
-No build process is required
+## GitHub Repository
 
-No package.json is needed
+https://github.com/ajithblack220-sketch/trend-devops-deployment
+
+## Project Outcome
+
+Successfully demonstrated an automated CI/CD workflow using Jenkins, Docker, Docker Hub, and Kubernetes (Minikube), including automated image deployment and rolling updates.

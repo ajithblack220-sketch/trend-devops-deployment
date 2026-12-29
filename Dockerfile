@@ -1,11 +1,10 @@
-# Use lightweight Nginx image
+
 FROM nginx:alpine
 
-# Copy production application files
 COPY dist/ /usr/share/nginx/html/
 
-# Expose application port
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+
 EXPOSE 80
 
-# Start Nginx
 CMD ["nginx", "-g", "daemon off;"]

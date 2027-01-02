@@ -1,192 +1,108 @@
-# Trend App – End-to-End DevOps Deployment
+# Trend Store — DevOps Deployment Project
 
-## Project Overview
+## Project overview
 
-This project demonstrates the end-to-end deployment of the Trend web application using DevOps tools and AWS cloud infrastructure.
+This project demonstrates containerization and CI/CD deployment of the Trend Store application to Amazon EKS, with infrastructure provisioning using Terraform and monitoring using Prometheus and Grafana.
 
-The application is containerized using Docker, images are stored in Docker Hub, CI/CD is automated using Jenkins, and the application is deployed to an Amazon EKS Kubernetes cluster.
+## Repository
 
-## Architecture
+- GitHub: https://github.com/ajithblack220-sketch/trend-devops-deployment
+- Branch: `main`
 
-1. Source code is maintained in GitHub.
-2. Jenkins retrieves the source code from GitHub.
-3. Docker builds the application image using Nginx.
-4. The Docker image is pushed to Docker Hub.
-5. Jenkins deploys the updated image to Amazon EKS.
-6. Kubernetes manages two application replicas.
-7. An AWS Classic Load Balancer exposes the application publicly.
+## Architecture and tools
 
-## Technologies Used
+- **Infrastructure as Code:** Terraform
+- **Cloud platform:** AWS (ap-south-1)
+- **Compute and Kubernetes:** Amazon EC2, Amazon EKS
+- **Containerization:** Docker
+- **Image registry:** Docker Hub (`ajithcloud/trend-app`)
+- **CI/CD:** Jenkins
+- **Source control:** Git and GitHub
+- **Monitoring:** Prometheus, Grafana, Node Exporter, kube-state-metrics
 
-- Git and GitHub
-- Docker and Docker Hub
-- Jenkins
-- AWS EC2
-- Amazon EKS
-- Kubernetes and kubectl
-- Terraform
-- Nginx
-- Linux / Amazon Linux
+## Infrastructure provisioned with Terraform
 
-## Repository Structure
+Terraform configuration provisions the VPC and public networking, a Jenkins EC2 instance, an Amazon EKS cluster and managed worker node group, IAM roles and policies, EKS access configuration, and an ECR repository.
 
-```text
-Trend/
-├── dist/
-│   ├── index.html
-│   └── assets/
-├── screenshots/
-│   ├── Screenshot-1.png
-│   ├── Screenshot-2.png
-│   ├── Screenshot-3.png
-│   ├── Screenshot-4.png
-│   ├── Screenshot-5.png
-│   ├── Screenshot-6.png
-│   ├── Screenshot-7.png
-│   ├── Screenshot-8.png
-│   ├── Screenshot-9.png
-│   ├── Screenshot-10.png
-│   └── Screenshot-11.png
-├── Dockerfile
-├── nginx.conf
-├── .dockerignore
-├── .gitignore
-└── README.md
-```
+The successful Terraform apply produced these outputs:
 
-## Docker Configuration
+| Resource | Value |
+|---|---|
+| AWS region | `ap-south-1` |
+| EKS cluster | `trend-eks-cluster` |
+| EKS node group | `trend-worker-group` |
+| Jenkins EC2 instance | `i-024a5196cd9bbb8a1` |
+| Jenkins EC2 public IP | `13.207.68.199` |
+| ECR repository | `316759592828.dkr.ecr.ap-south-1.amazonaws.com/trend-store` |
+| VPC | `vpc-0cb8eea9efab72924` |
 
-The application is packaged using an Nginx-based Docker image.
+## Application deployment and CI/CD
 
-Build the image:
+The Jenkins job `Trend-Deployment-Pipeline` is connected to this GitHub repository and executes the pipeline stages:
 
-```bash
-docker build -t trend-app:v1 .
-```
+1. Check out the source from GitHub.
+2. Build the Docker image.
+3. Push the versioned image and `latest` tag to Docker Hub.
+4. Update the Kubernetes deployment in EKS.
+5. Wait for the Kubernetes rollout and verify the application pod.
 
-Run the container:
+**Verified run:** Jenkins Build **#7** completed with `Finished: SUCCESS`.
 
-```bash
-docker run -d --name trend-container -p 3000:80 trend-app:v1
-```
+The console output confirmed:
+- Docker image `ajithcloud/trend-app:7` was deployed.
+- Kubernetes deployment `trend-app` rolled out successfully.
+- The application pod was `1/1 Running`.
 
-Verify the application:
+### Jenkins installation note
 
-```bash
-curl -I http://localhost:3000
-```
+The Jenkins installation step in the Terraform EC2 user-data script did not complete successfully. The successful CI/CD run was therefore executed using the existing local Jenkins installation, configured with AWS access to the EKS cluster. The pipeline deployment to EKS was verified successfully. This distinction is recorded to accurately reflect the implementation.
 
-## Docker Hub
+## Kubernetes resources
 
-Docker image repository:
+Kubernetes deployment and service manifests are maintained in the project under `Trend/kubernetes/`.
 
-https://hub.docker.com/r/ajithcloud/trend-app
+The deployed workload was verified with:
+- EKS worker node status: `Ready`
+- Application deployment: `trend-app`
+- Application pod status: `1/1 Running`
 
-Image used in deployment:
+## Monitoring and alerting
 
-```text
-ajithcloud/trend-app:3
-```
+Prometheus and Grafana were installed in the existing EKS cluster in the `monitoring` namespace.
 
-## AWS Infrastructure
+Monitoring components:
+- Prometheus server
+- Prometheus Node Exporter
+- kube-state-metrics
+- Grafana
 
-The infrastructure was provisioned using Terraform in the AWS Mumbai region (`ap-south-1`).
+The Grafana Prometheus data source was configured, and the **Node Exporter Full** dashboard was imported. The dashboard displayed worker-node CPU, memory, network and disk metrics.
 
-Resources included:
+### Alert rule
 
-- Amazon VPC and networking resources
-- Amazon EKS cluster
-- EKS worker node group
-- EC2 instance for Jenkins
-- Security groups and IAM permissions
-- Kubernetes application LoadBalancer
+A Grafana alert rule named `Trend-EKS-High-Memory-Usage` was created with:
 
-EKS cluster name:
+- Query: `100 * (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes))`
+- Condition: memory usage above `85`
+- Evaluation interval: `1m`
+- Current observed state at capture: `Normal`
 
-```text
-trend-eks-cluster
-```
+The contact point selected was `grafana-default-email`. Email delivery requires SMTP configuration and was not independently verified.
 
-## Jenkins CI/CD Pipeline
+## Evidence
 
-Jenkins was configured to automate the deployment process.
+Project evidence screenshots are stored in the [`screenshots/`](screenshots/) directory:
 
-Pipeline stages:
+1. Terraform deployment outputs and managed resource list
+2. Jenkins Build #7 successful console output
+3. EKS worker node and application pod status
+4. Grafana Node Exporter Full monitoring dashboard
+5. Grafana memory alert rule
 
-1. Checkout – retrieve the project from GitHub.
-2. Build Docker Image – build the application image.
-3. Push to Docker Hub – publish the image.
-4. Deploy to Kubernetes – update the EKS deployment.
-5. Verify Deployment – check rollout status.
+## Important operational note
 
-**Pipeline result:** Build #3 completed successfully (`Finished: SUCCESS`).
+AWS resources can incur charges while running. Review and destroy the Terraform-managed infrastructure when the demonstration and evidence collection are complete. Keep the Terraform state and project files safe; do not publish AWS credentials, passwords, tokens, or other secrets in this repository.
 
-## Kubernetes Deployment
+## Conclusion
 
-The application was deployed to Amazon EKS with two replicas.
-
-Deployment image:
-
-```text
-ajithcloud/trend-app:3
-```
-
-Verify the Kubernetes deployment:
-
-```bash
-kubectl get deployments
-kubectl get pods
-kubectl get svc trend-app
-kubectl get nodes
-```
-
-Expected application status:
-
-- Deployment: 2/2 replicas available
-- Pods: 2/2 Running
-- Worker node: Ready
-- Service: LoadBalancer
-
-## Application URL
-
-The deployed application was accessible through the AWS LoadBalancer:
-
-http://a3aaa70debe874891b5ad42488d672ec-153980206.ap-south-1.elb.amazonaws.com
-
-*Note: The URL is valid only while the associated AWS infrastructure remains active.*
-
-## Project Evidence
-
-Screenshots demonstrating the project implementation and deployment are available in the `screenshots/` folder.
-
-They include:
-
-- GitHub repository and Docker configuration
-- Docker Hub image
-- Jenkins pipeline execution
-- AWS EC2 and EKS status
-- Kubernetes nodes and pods
-- Kubernetes LoadBalancer service
-- AWS LoadBalancer configuration
-- Live application
-
-## Project Outcome
-
-Successfully completed the end-to-end DevOps deployment workflow:
-
-- Containerized the web application using Docker.
-- Published the Docker image to Docker Hub.
-- Provisioned AWS infrastructure using Terraform.
-- Configured Jenkins CI/CD automation.
-- Deployed the application to Amazon EKS.
-- Verified two running Kubernetes application replicas.
-- Exposed the application through an AWS LoadBalancer.
-- Captured deployment evidence and uploaded it to GitHub.
-
-## GitHub Repository
-
-https://github.com/ajithblack220-sketch/trend-devops-deployment
-
-## Docker Hub Repository
-
-https://hub.docker.com/r/ajithcloud/trend-app
+The Trend Store application was successfully built, pushed to Docker Hub and deployed to Amazon EKS through Jenkins Build #7. Prometheus and Grafana monitoring and a memory alert rule were also configured. The Jenkins-on-EC2 user-data installation limitation is documented above.
